@@ -32,6 +32,11 @@
             await fetch(SUPABASE_URL + '/rest/v1/selecciones?evento_id=eq.' + eid, { method: 'DELETE', headers: SB_H });
             const entries = Object.entries(sels);
             if (!entries.length) return;
+            var _clockKey = SB_KEY + '_clock';
+            var _clock = 0;
+            try { _clock = Number(localStorage.getItem(_clockKey) || '0'); } catch(e) {}
+            _clock++;
+            try { localStorage.setItem(_clockKey, String(_clock)); } catch(e) {}
             const rows = entries.map(function(e) {
                 var idx = e[0], sel = e[1];
                 return {
@@ -41,7 +46,8 @@
                     invitacion: sel.invitacion || false,
                     descartada: sel.descartada || false,
                     ampliacion: sel.ampliacion || false,
-                    datos: sel
+                    datos: Object.assign({}, sel, {_sync: {clock: _clock, sid: sid}}),
+                    code_version: 5
                 };
             });
             await fetch(SUPABASE_URL + '/rest/v1/selecciones', {
@@ -162,10 +168,12 @@
     document.addEventListener('DOMContentLoaded', function() {
         sbLoad(false);
         setInterval(function() {
+            if (document.hidden) return;
             var open = window.modalOpen ||
                 document.querySelector('.modal[style*="block"],.modal.active,.modal.show,#photoModal[style*="flex"],#photoModal[style*="block"]');
             if (!open) sbLoad(true);
-        }, 30000);
+        }, 120000); // Disk IO: antes 30 s y aun con pestana oculta
+        document.addEventListener("visibilitychange", function() { if (!document.hidden) sbLoad(true); });
         document.addEventListener('click', function() { setTimeout(addSwipe, 200); }, { passive: true });
     });
 })();
